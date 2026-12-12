@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync} from 'node:fs';import M from '../lib.js';
+const f=M.compute;
+test('3 to the 13th mod 7 and parity trace',()=>{const r=f('3','13','7');assert.equal(r.result,'3');assert.deepEqual(r.rows.map(x=>x.used),[true,false,true,true]);assert.deepEqual(r.rows.map(x=>x.e),['13','6','3','1']);});
+test('negative base uses a nonnegative remainder',()=>{const r=f('-2','3','5');assert.equal(r.initial,'3');assert.equal(r.result,'2');});
+test('zero exponent and modulus 1',()=>{assert.equal(f('3','0','7').result,'1');assert.equal(f('3','0','1').result,'0');assert.equal(f('9','9','1').result,'0');});
+test('ordinary powers agree, including large inputs',()=>{for(const m of [1n,7n,999999999989n])for(const a of [-5n,0n,999999999988n])for(const e of [0n,1n,14n])assert.equal(f(a,e,m).result,String(((a**e)%m+m)%m));});
+test('native Arabic and Persian digits',()=>assert.equal(f('٣','۱۳','٧').result,'3'));
+test('separate errors for malformed inputs and zero divisor',()=>{assert.throws(()=>f('x','1','2'),/أساسًا/);assert.throws(()=>f('2','-1','2'),/أسًا/);assert.throws(()=>f('2','1','-2'),/مقسومًا/);assert.throws(()=>f('2','1','0'),/على صفر/);assert.throws(()=>f('1234567890123','1','7'),/أساسًا/);});
+test('maximum exponent stays within 40 steps',()=>assert.ok(f('999999999999','999999999999','999999999989').rows.length<=40));
+test('standalone browser global and wiring',()=>{const c={};c.self=c;vm.runInNewContext(readFileSync(new URL('../lib.js',import.meta.url),'utf8'),c);assert.equal(c.ModPower.compute(3,13,7).result,'3');const h=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(h,/src="lib\.js\?v=1"/);assert.match(h,/ModPower\.compute/);const ids=[...h.matchAll(/\sid="([^"]+)"/g)].map(x=>x[1]);assert.equal(new Set(ids).size,ids.length);});
